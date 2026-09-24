@@ -2179,7 +2179,7 @@ export const buildEditorHtmlForMarkdown = (vditor: IVditor) => {
         return "";
     }
     const clone = editor.cloneNode(true) as HTMLElement;
-    for (const el of clone.querySelectorAll(".vditor-cm-chrome, .cm-editor, .vditor-editor-boundary")) {
+    for (const el of clone.querySelectorAll(".vditor-cm-chrome, .cm-editor, .vditor-editor-boundary, .vditor-list-fold")) {
         el.remove();
     }
     for (const container of clone.querySelectorAll(".vditor-math-inline--editing")) {
