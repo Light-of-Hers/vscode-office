@@ -96,57 +96,49 @@
 }
 
 // ── 列表折叠（Obsidian 风格） ────────────────────────────────────────────────
-// 含子列表的 li：hover 时箭头取代 bullet（避免两者挤在同一段 gutter 里），
-// 折叠时隐藏直接子列表并常驻箭头。
+// 箭头用伪元素绘制，不向 li 插入真实子元素：Vditor 在编辑时会拷贝 li 的
+// innerHTML（fixBrowserBehavior 的 fixList 等），真实子元素会被带进新节点
+// 并写进 Markdown，伪元素不参与 innerHTML 序列化。
 .vditor-reset {
-  li:has(> ul),
-  li:has(> ol) {
+  li[data-foldable="true"] {
     position: relative;
 
-    > .vditor-list-fold {
+    // 箭头：默认隐藏，悬停或已折叠时显示，位置取代 bullet
+    &::before {
+      content: "";
       position: absolute;
-      // 落在 bullet 所在的 gutter 上
       left: calc(-1 * var(--list-indent) + 0.05em);
       top: 0.12em;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 1.2em;
-      height: 1.2em;
-      padding: 0;
-      border: none;
-      border-radius: 3px;
-      background: transparent;
-      color: var(--front-color, #586069);
-      cursor: pointer;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      // 展开态：朝下的三角
+      border-width: 0.34em 0.3em 0 0.3em;
+      border-color: var(--front-color, #586069) transparent transparent transparent;
       opacity: 0;
-      transition: opacity 0.12s ease, background-color 0.12s ease;
-      user-select: none;
-
-      > svg {
-        display: block;
-        pointer-events: none;
-        width: 1em;
-        height: 1em;
-      }
-
-      &:hover {
-        background: color-mix(in srgb, var(--front-color, #586069) 16%, transparent);
-      }
+      transition: opacity 0.12s ease;
+      pointer-events: none;
     }
 
-    // hover 或已折叠时显示箭头
-    &:hover > .vditor-list-fold,
-    &[data-vditor-folded="true"] > .vditor-list-fold {
-      opacity: 1;
+    &:hover::before,
+    &[data-vditor-folded="true"]::before {
+      opacity: 0.85;
     }
 
-    // 箭头显示时隐藏原生 bullet，避免重叠（task list 的 checkbox 保留）
+    // 折叠态：朝右的三角
+    &[data-vditor-folded="true"]::before {
+      border-width: 0.3em 0 0.3em 0.34em;
+      border-color: transparent transparent transparent var(--front-color, #586069);
+      top: 0.16em;
+    }
+
+    // 箭头显示时隐藏原生 bullet，避免重叠
     &:not(.vditor-task):hover::marker,
     &:not(.vditor-task)[data-vditor-folded="true"]::marker {
       color: transparent;
     }
 
+    // 折叠时隐藏直接子列表
     &[data-vditor-folded="true"] > ul,
     &[data-vditor-folded="true"] > ol {
       display: none;
