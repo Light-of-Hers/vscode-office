@@ -7,6 +7,7 @@ import {clearHistoryInputBuffer} from "../util/historyInputBufferState";
 import {listToggle} from "../util/fixBrowserBehavior";
 import {hasClosestBlock, hasClosestByAttribute, hasClosestByClassName, hasClosestByMatchTag} from "../util/hasClosest";
 import {getEditorRange, setRangeByWbr, setSelectionFocus} from "../util/selection";
+import {renderListFoldButtons} from "../util/listFold";
 import {getHistoryMaxWaitFactor, getHistoryRecordWait} from "../util/historySchedule";
 import {scheduleRenderToc} from "../util/toc";
 import {highlightToolbarIR} from "./highlightToolbarIR";
@@ -61,6 +62,9 @@ export const processAfterRender = (vditor: IVditor, options = {
     if (options.enableHint) {
         processHint(vditor);
     }
+
+    // 重绘后重新注入列表折叠按钮（Vditor 重建 DOM 会清掉）
+    renderListFoldButtons(vditor.ir.element);
 
     clearTimeout(vditor.ir.processTimeoutId);
     const wait = getHistoryRecordWait(

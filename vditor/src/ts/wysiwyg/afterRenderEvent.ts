@@ -1,3 +1,4 @@
+import { renderListFoldButtons } from "../util/listFold";
 import { getMarkdown } from "../markdown/getMarkdown";
 import { saveCacheFocus } from "../util/cacheFocus";
 import { fireContentInput } from "../util/saveToolbarState";
@@ -26,6 +27,8 @@ export const afterRenderEvent = (vditor: IVditor, options = {
     if (options.enableHint) {
         vditor.hint.render(vditor);
     }
+    // 重绘后重新注入列表折叠按钮（Vditor 重建 DOM 会清掉）
+    renderListFoldButtons(vditor.wysiwyg.element);
     clearTimeout(vditor.wysiwyg.afterRenderTimeoutId);
     const wait = getHistoryRecordWait(
         vditor.wysiwyg.afterRenderLastAt,

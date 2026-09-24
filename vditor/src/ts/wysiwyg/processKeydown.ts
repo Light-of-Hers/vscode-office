@@ -29,6 +29,7 @@ import {
 } from "../util/hasClosest";
 import { hasClosestByHeadings } from "../util/hasClosestByHeadings";
 import { matchHotKey } from "../util/hotKey";
+import { toggleFoldAtCursor } from "../util/listFold";
 import { recordHistoryChange } from "../util/instantHistory";
 import { getEditorRange, getSelectPosition, setSelectionFocus } from "../util/selection";
 import { keydownToc, renderTocNow } from "../util/toc";
@@ -91,6 +92,15 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
     fixCJKPosition(range, vditor, event);
 
     fixHR(range);
+
+    // 折叠/展开光标所在的列表项（Ctrl+Shift+/ 或 Mac 上的 ⌘⇧/）
+    if (matchHotKey("⇧⌘/", event)) {
+        if (toggleFoldAtCursor(vditor)) {
+            event.preventDefault();
+            event.stopPropagation();
+            return true;
+        }
+    }
 
     // 对有子工具栏的块上移
     if (matchHotKey("^⌘i", event) || matchHotKey("^!i", event)) {
