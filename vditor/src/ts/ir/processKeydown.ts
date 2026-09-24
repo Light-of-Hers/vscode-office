@@ -29,6 +29,7 @@ import {
 import {hasClosestByHeadings} from "../util/hasClosestByHeadings";
 import {matchHotKey} from "../util/hotKey";
 import {isFoldHotkey, toggleFoldAtCursor} from "../util/listFold";
+import {rememberCaretAnchor} from "../util/caretAnchor";
 import {recordHistoryChange} from "../util/instantHistory";
 import {getEditorRange, getSelectPosition, setSelectionFocus} from "../util/selection";
 import {keydownToc} from "../util/toc";
@@ -73,6 +74,11 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
     // 添加第一次记录 undo 的光标
     if (event.key.indexOf("Arrow") === -1 && event.key !== "Meta" && event.key !== "Control" && event.key !== "Alt" &&
         event.key !== "Shift" && event.key !== "CapsLock" && event.key !== "Escape" && !/^F\d{1,2}$/.test(event.key)) {
+        // 记录「编辑前」光标位置供 undo 恢复；排除带 Ctrl/Cmd 的组合
+        // （Ctrl+Z 的 event.key 是 "z"，会覆盖掉正确的锚点）。
+        if (!isCtrl(event) && !event.metaKey) {
+            rememberCaretAnchor(vditor);
+        }
         vditor.undo.recordFirstPosition(vditor, event);
     }
 

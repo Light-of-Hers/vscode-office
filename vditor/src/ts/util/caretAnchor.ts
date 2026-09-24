@@ -38,6 +38,15 @@ export interface CaretAnchor {
 /** 参与锚点的块级选择器（按文档顺序） */
 const BLOCK_SELECTOR = "li, p, h1, h2, h3, h4, h5, h6, blockquote, pre";
 
+/**
+ * 收集"稳定块"：文本非空的块。
+ *
+ * 空段落（例如删除段内内容后残留的）在不同时刻数量会变化，用它在全部块中的绝对
+ * 序号定位容易错位；只对非空块计数更稳定。
+ */
+const collectStableBlocks = (editorElement: HTMLElement): HTMLElement[] =>
+    collectBlocks(editorElement).filter((block) => (block.textContent || "").trim().length > 0);
+
 /** 光标所处的"内容块"：光标落在这些元素内才算位置有效 */
 const CONTENT_BLOCK_SELECTOR = "li, p, h1, h2, h3, h4, h5, h6, blockquote, td, th";
 
@@ -170,7 +179,11 @@ const placeCaret = (block: HTMLElement, offset: number): boolean => {
  * 只在光标不在编辑器内时（Vditor 兜底分支的后果）才干预，避免覆盖 Vditor
  * 自身基于 `<wbr>` 的正确恢复。
  */
-export const restoreCaretAnchor = (vditor: IVditor, anchor: CaretAnchor | undefined) => {
+export const restoreCaretAnchor = (
+    vditor: IVditor,
+    anchor: CaretAnchor | undefined,
+    options?: { force?: boolean },
+) => {
     if (!anchor) {
         return;
     }
@@ -180,14 +193,19 @@ export const restoreCaretAnchor = (vditor: IVditor, anchor: CaretAnchor | undefi
         return;
     }
 
-    const selection = window.getSelection();
-    if (selection && selection.rangeCount > 0) {
-        const container = selection.getRangeAt(0).startContainer;
-        const inEditor = container === editorElement || editorElement.contains(container);
-        // 光标在编辑器内、且落在有效内容块中：说明 Vditor 自己恢复成功了，不干预。
-        // 反之（不在编辑器内，或落在编辑器根/边界占位上）按锚点纠正。
-        if (inEditor && isCaretInContentBlock(editorElement, container)) {
-            return;
+    // force=true（锚点来自编辑前记录）时无条件按锚点定位：
+    // Vditor 自身可能把光标恢复到"有效内容块"里的错误位置（例如删 a 后 undo 落到 b 之后），
+    // 此时上面的有效性判断无法识别。编辑前锚点才是 undo 应回到的权威位置。
+    if (!options?.force) {
+        const selection = window.getSelection();
+        if (selection && selection.rangeCount > 0) {
+            const container = selection.getRangeAt(0).startContainer;
+            const inEditor = container === editorElement || editorElement.contains(container);
+            // 光标在编辑器内、且落在有效内容块中：认为 Vditor 恢复成功，不干预。
+            // 反之（不在编辑器内，或落在编辑器根/边界占位上）按锚点纠正。
+            if (inEditor && isCaretInContentBlock(editorElement, container)) {
+                return;
+            }
         }
     }
 
@@ -196,17 +214,51 @@ export const restoreCaretAnchor = (vditor: IVditor, anchor: CaretAnchor | undefi
         return;
     }
 
-    // 优先按序号定位，序号越界或文本不符时按文本内容兜底
-    let block = blocks[Math.min(anchor.blockIndex, blocks.length - 1)];
-    if (anchor.text && !(block.textContent || "").startsWith(anchor.text.slice(0, 20))) {
-        const matched = blocks.find((candidate) =>
-            (candidate.textContent || "").startsWith(anchor.text.slice(0, 20)));
-        if (matched) {
-            block = matched;
-        }
+    // 定位目标块：**文本匹配优先**。
+    // 编辑前后 DOM 结构可能变化（空段落增减、边界节点插入），用序号定位会错位——
+    // 这正是"删 a 后 undo 光标跑到 b"的成因。文本内容不受结构变化影响。
+    const normalized = anchor.text.trim();
+    let block: HTMLElement | undefined;
+    if (normalized) {
+        block = blocks.find((candidate) => (candidate.textContent || "").trim() === normalized)
+            ?? blocks.find((candidate) => (candidate.textContent || "").trim()
+                .startsWith(normalized.slice(0, 20)));
+    }
+    if (!block) {
+        // 无文本可匹配（如锚点捕获时块已空）：退回序号
+        block = blocks[Math.min(Math.max(anchor.blockIndex, 0), blocks.length - 1)];
     }
     // 捕获时位于块末尾的，恢复到恢复后内容的末尾：
     // 删除内容后块的文本会变短甚至为空，旧的 offset 无法代表用户的原位置。
     const offset = anchor.atBlockEnd ? (block.textContent || "").length : anchor.offset;
     placeCaret(block, offset);
+};
+
+/**
+ * 编辑操作**发生前**记录的光标锚点。
+ *
+ * 为什么不在 undo 时捕获：undo 发生在编辑之后，此时 DOM 已被修改——删除段落内
+ * 最后一个字符后，块文本已清空，捕获到的锚点 text 为空串、offset 为 0，信息量
+ * 不足以还原用户的原位置（这正是光标跑到内容开头的原因）。
+ *
+ * 在 keydown（编辑键）时捕获，拿到的是「编辑前」的位置——也正是 undo 应该回到的
+ * 位置。取用一次后清除，后续 undo 退回按当前光标捕获。
+ */
+const rememberedAnchors = new WeakMap<IVditor, CaretAnchor>();
+
+/** 在编辑键的 keydown 阶段调用，记录编辑前光标位置。 */
+export const rememberCaretAnchor = (vditor: IVditor) => {
+    const anchor = captureCaretAnchor(vditor);
+    if (anchor) {
+        rememberedAnchors.set(vditor, anchor);
+    }
+};
+
+/** 取出并清除编辑前记录的锚点。 */
+export const takeRememberedAnchor = (vditor: IVditor): CaretAnchor | undefined => {
+    const anchor = rememberedAnchors.get(vditor);
+    if (anchor) {
+        rememberedAnchors.delete(vditor);
+    }
+    return anchor;
 };

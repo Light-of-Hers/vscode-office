@@ -14,7 +14,7 @@ import {execAfterRender} from "../util/fixBrowserBehavior";
 import {highlightToolbar} from "../util/highlightToolbar";
 import {processCodeRender} from "../util/processCode";
 import {setRangeByWbr, setSelectionFocus} from "../util/selection";
-import {captureCaretAnchor, restoreCaretAnchor} from "../util/caretAnchor";
+import {captureCaretAnchor, restoreCaretAnchor, takeRememberedAnchor} from "../util/caretAnchor";
 import {renderTocNow} from "../util/toc";
 import {formatMs, logPerf} from "../util/log";
 
@@ -76,12 +76,16 @@ class Undo {
         if (!state) {
             return;
         }
-        // 记录光标锚点：renderDiff 会整体替换 DOM，若快照中缺少 <wbr>，
-        // Vditor 的兜底逻辑会把光标放到编辑器外层（表现为光标"飘走"）。
-        const anchor = captureCaretAnchor(vditor);
+        // 优先用「编辑前」记录的锚点：undo 发生在编辑之后，此时 DOM 已被改动，
+        // 现场捕获拿到的是改动后的位置（删除段内最后字符时块文本已清空，无法还原）。
+        // 没有记录时退回现场捕获，至少能纠正"光标跑出编辑器/落在非内容块"的情况。
+        const remembered = takeRememberedAnchor(vditor);
+        const anchor = remembered ?? captureCaretAnchor(vditor);
         this[vditor.currentMode].redoStack.push(state);
         this.renderDiff(state, vditor);
-        restoreCaretAnchor(vditor, anchor);
+        // 编辑前锚点是 undo 应回到的权威位置，无条件采用；
+        // 现场捕获的锚点仅在光标位置明显无效时才纠正。
+        restoreCaretAnchor(vditor, anchor, { force: !!remembered });
         this[vditor.currentMode].hasUndo = true;
         // undo 操作后，需要关闭 hint
         hidePanel(vditor, ["hint"]);
