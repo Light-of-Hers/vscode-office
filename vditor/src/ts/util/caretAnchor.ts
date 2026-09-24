@@ -23,8 +23,16 @@ export interface CaretAnchor {
     blockIndex: number;
     /** 光标相对块起始的字符偏移 */
     offset: number;
-    /** 块的纯文本内容，用于序号失效时兜底匹配 */
+    /** 捕获时块的纯文本内容，用于序号失效时兜底匹配 */
     text: string;
+    /**
+     * 捕获时光标是否位于块末尾。
+     *
+     * 典型场景：删除段落内最后一个字符后按 Ctrl+Z。此时块的文本已被删空
+     * （offset 必然为 0），而 undo 会把内容恢复回来——若直接沿用 offset 0，
+     * 光标会停在恢复后内容的**开头**，与用户预期（原位置在末尾）不符。
+     */
+    atBlockEnd: boolean;
 }
 
 /** 参与锚点的块级选择器（按文档顺序） */
@@ -114,9 +122,13 @@ export const captureCaretAnchor = (vditor: IVditor): CaretAnchor | undefined => 
     if (blockIndex < 0) {
         return undefined;
     }
+    const offset = textOffsetWithin(block, range.startContainer, range.startOffset);
+    const blockTextLength = (block.textContent || "").length;
     return {
         blockIndex,
-        offset: textOffsetWithin(block, range.startContainer, range.startOffset),
+        offset,
+        // offset 已到（或超出）块末尾即视为末尾位置
+        atBlockEnd: offset >= blockTextLength,
         text: (block.textContent || "").slice(0, 80),
     };
 };
@@ -193,5 +205,8 @@ export const restoreCaretAnchor = (vditor: IVditor, anchor: CaretAnchor | undefi
             block = matched;
         }
     }
-    placeCaret(block, anchor.offset);
+    // 捕获时位于块末尾的，恢复到恢复后内容的末尾：
+    // 删除内容后块的文本会变短甚至为空，旧的 offset 无法代表用户的原位置。
+    const offset = anchor.atBlockEnd ? (block.textContent || "").length : anchor.offset;
+    placeCaret(block, offset);
 };
