@@ -25,6 +25,7 @@ interface IUndo {
     undoStack: patch_obj[][];
 }
 
+
 class Undo {
     private stackSize = 50;
     private dmp: diff_match_patch;

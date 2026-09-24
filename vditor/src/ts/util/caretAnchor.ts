@@ -30,6 +30,9 @@ export interface CaretAnchor {
 /** 参与锚点的块级选择器（按文档顺序） */
 const BLOCK_SELECTOR = "li, p, h1, h2, h3, h4, h5, h6, blockquote, pre";
 
+/** 光标所处的"内容块"：光标落在这些元素内才算位置有效 */
+const CONTENT_BLOCK_SELECTOR = "li, p, h1, h2, h3, h4, h5, h6, blockquote, td, th";
+
 /** 收集编辑器内所有块级元素，按文档顺序。 */
 const collectBlocks = (editorElement: HTMLElement): HTMLElement[] =>
     Array.from(editorElement.querySelectorAll<HTMLElement>(BLOCK_SELECTOR));
@@ -67,6 +70,27 @@ const textOffsetWithin = (block: HTMLElement, node: Node, offset: number): numbe
     }
     // node 不是文本节点（例如直接落在元素上）：累计其之前的文本
     return count;
+};
+
+/**
+ * 光标是否落在一个有效的内容块内。
+ *
+ * Vditor 恢复失败时会把光标留在编辑器根元素（`pre.vditor-reset`）或边界占位
+ * `span.vditor-editor-boundary` 的文本节点上——这些位置不在任何块级元素内，
+ * 视觉上表现为光标"飘"到文档的某个角落。
+ */
+const isCaretInContentBlock = (editorElement: HTMLElement, container: Node): boolean => {
+    if (container === editorElement) {
+        return false;
+    }
+    const element = container.nodeType === Node.TEXT_NODE
+        ? container.parentElement
+        : (container as HTMLElement);
+    if (!element) {
+        return false;
+    }
+    const block = element.closest<HTMLElement>(CONTENT_BLOCK_SELECTOR);
+    return !!block && block !== editorElement && editorElement.contains(block);
 };
 
 /** 记录光标锚点。光标不在编辑器内时返回 undefined。 */
@@ -147,8 +171,10 @@ export const restoreCaretAnchor = (vditor: IVditor, anchor: CaretAnchor | undefi
     const selection = window.getSelection();
     if (selection && selection.rangeCount > 0) {
         const container = selection.getRangeAt(0).startContainer;
-        // 光标已在编辑器内：说明 Vditor 自己恢复成功了，不干预
-        if (container === editorElement || editorElement.contains(container)) {
+        const inEditor = container === editorElement || editorElement.contains(container);
+        // 光标在编辑器内、且落在有效内容块中：说明 Vditor 自己恢复成功了，不干预。
+        // 反之（不在编辑器内，或落在编辑器根/边界占位上）按锚点纠正。
+        if (inEditor && isCaretInContentBlock(editorElement, container)) {
             return;
         }
     }
