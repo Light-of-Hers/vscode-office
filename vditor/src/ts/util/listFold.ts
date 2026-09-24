@@ -13,11 +13,11 @@
 
 export const FOLDED_ATTRIBUTE = "data-vditor-folded";
 
-/** 箭头几何（与 _list.less 中 ::before 的 border-width 保持一致）：宽 0.3+0.3em，高 0.34em */
-const ARROW_WIDTH_EM = 0.6;
-const ARROW_HEIGHT_EM = 0.34;
-const ARROW_LEFT_EM = 0.05;
-const ARROW_TOP_EM = 0.12;
+/** 箭头几何（与 _list.less 中 ::before 的定位和 border-width 保持一致） */
+const ARROW_WIDTH_EM = 0.6;   // border-left + border-right
+const ARROW_HEIGHT_EM = 0.34; // border-top（展开态）
+const ARROW_LEFT_EM = 0.442;  // left: calc(-1 * var(--list-indent) + 0.442em)
+const ARROW_TOP_EM = 0.718;   // top: 0.718em
 /** 命中区域容差（px），让箭头更容易点到 */
 const HIT_SLOP = 4;
 

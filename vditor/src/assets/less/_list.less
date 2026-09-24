@@ -107,8 +107,9 @@
     &::before {
       content: "";
       position: absolute;
-      left: calc(-1 * var(--list-indent) + 0.05em);
-      top: 0.12em;
+      // 与 bullet 中心对齐（实测校准：bullet 中心相对 li 为 -0.914em / 0.836em）
+      left: calc(-1 * var(--list-indent) + 0.442em);
+      top: 0.718em;
       width: 0;
       height: 0;
       border-style: solid;
@@ -129,7 +130,8 @@
     &[data-vditor-folded="true"]::before {
       border-width: 0.3em 0 0.3em 0.34em;
       border-color: transparent transparent transparent var(--front-color, #586069);
-      top: 0.16em;
+      // 折叠态三角的视觉重心略有不同，单独微调
+      top: 0.673em;
     }
 
     // 箭头显示时隐藏原生 bullet，避免重叠
