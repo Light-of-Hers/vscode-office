@@ -14,6 +14,7 @@ import {execAfterRender} from "../util/fixBrowserBehavior";
 import {highlightToolbar} from "../util/highlightToolbar";
 import {processCodeRender} from "../util/processCode";
 import {setRangeByWbr, setSelectionFocus} from "../util/selection";
+import {captureCaretAnchor, restoreCaretAnchor} from "../util/caretAnchor";
 import {renderTocNow} from "../util/toc";
 import {formatMs, logPerf} from "../util/log";
 
@@ -74,8 +75,12 @@ class Undo {
         if (!state) {
             return;
         }
+        // 记录光标锚点：renderDiff 会整体替换 DOM，若快照中缺少 <wbr>，
+        // Vditor 的兜底逻辑会把光标放到编辑器外层（表现为光标"飘走"）。
+        const anchor = captureCaretAnchor(vditor);
         this[vditor.currentMode].redoStack.push(state);
         this.renderDiff(state, vditor);
+        restoreCaretAnchor(vditor, anchor);
         this[vditor.currentMode].hasUndo = true;
         // undo 操作后，需要关闭 hint
         hidePanel(vditor, ["hint"]);
@@ -94,8 +99,10 @@ class Undo {
         if (!state) {
             return;
         }
+        const anchor = captureCaretAnchor(vditor);
         this[vditor.currentMode].undoStack.push(state);
         this.renderDiff(state, vditor, true);
+        restoreCaretAnchor(vditor, anchor);
     }
 
     public recordFirstPosition(vditor: IVditor, event: KeyboardEvent) {
@@ -278,6 +285,12 @@ class Undo {
                     item.firstElementChild.removeAttribute("data-math");
                 }
             });
+        // 剥离列表折叠的标记属性：它们只是编辑器 UI 状态，不属于文档内容。
+        // 留在快照里会进入 diff 比对文本，产生虚假差异并干扰光标恢复。
+        cloneElement.querySelectorAll("[data-foldable], [data-vditor-folded]").forEach((item: HTMLElement) => {
+            item.removeAttribute("data-foldable");
+            item.removeAttribute("data-vditor-folded");
+        });
         const text = cloneElement.innerHTML;
         vditor[vditor.currentMode].element.querySelectorAll(".vditor-wbr").forEach((item) => {
             item.remove();
