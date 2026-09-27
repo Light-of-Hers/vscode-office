@@ -11,8 +11,14 @@ const HIGHLIGHT_CLASS = "vditor-find-highlight";
 const CURRENT_CLASS = "vditor-find-highlight--current";
 const CSS_FIND_MATCH = "vditor-find-match";
 const CSS_FIND_CURRENT = "vditor-find-current";
+// 搜索时跳过的区域。
+//
+// 注意不能简单写 "code"：行内代码（`x`）与代码块内的代码同为 <code> 元素，
+// 前者是正文内容、应当可搜索，后者由 CodeMirror 的独立搜索路径处理。
+// 因此只排除代码块/公式块容器与编辑器内部结构。
 const FIND_SKIP_SELECTOR = [
-    "code",
+    "[data-type='code-block']",
+    "[data-type='math-block']",
     ".cm-editor",
     ".vditor-cm-chrome",
     ".vditor-find-bar",
