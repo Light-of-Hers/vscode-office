@@ -1,4 +1,5 @@
 import { markFoldableItems } from "../util/listFold";
+import { markFoldableHeadings } from "../util/headingFold";
 import { getMarkdown } from "../markdown/getMarkdown";
 import { saveCacheFocus } from "../util/cacheFocus";
 import { fireContentInput } from "../util/saveToolbarState";
@@ -29,6 +30,7 @@ export const afterRenderEvent = (vditor: IVditor, options = {
     }
     // 重绘后重新注入列表折叠按钮（Vditor 重建 DOM 会清掉）
     markFoldableItems(vditor.wysiwyg.element);
+    markFoldableHeadings(vditor.wysiwyg.element);
     clearTimeout(vditor.wysiwyg.afterRenderTimeoutId);
     const wait = getHistoryRecordWait(
         vditor.wysiwyg.afterRenderLastAt,

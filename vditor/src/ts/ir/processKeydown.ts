@@ -29,6 +29,7 @@ import {
 import {hasClosestByHeadings} from "../util/hasClosestByHeadings";
 import {matchHotKey} from "../util/hotKey";
 import {isFoldHotkey, toggleFoldAtCursor} from "../util/listFold";
+import {toggleHeadingFoldAtCursor} from "../util/headingFold";
 import {rememberCaretAnchor} from "../util/caretAnchor";
 import {recordHistoryChange} from "../util/instantHistory";
 import {getEditorRange, getSelectPosition, setSelectionFocus} from "../util/selection";
@@ -197,7 +198,7 @@ export const processKeydown = (vditor: IVditor, event: KeyboardEvent) => {
 
     // 折叠/展开光标所在的列表项（Ctrl+Shift+/ 或 Mac 上的 ⌘⇧/）
     if (isFoldHotkey(event)) {
-        if (toggleFoldAtCursor(vditor)) {
+        if (toggleHeadingFoldAtCursor(vditor) || toggleFoldAtCursor(vditor)) {
             event.preventDefault();
             event.stopPropagation();
             return true;

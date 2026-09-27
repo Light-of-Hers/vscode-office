@@ -1,0 +1,53 @@
+
+// ── 标题折叠（Obsidian 风格） ────────────────────────────────────────────────
+// 与列表折叠一致：箭头用伪元素，不向 DOM 插入元素（避免被 innerHTML 拷贝进文档）。
+// 注：Vditor 自身对 .vditor-wysiwyg > .vditor-reset > h1..h6 设了
+// `::before { content: none }`（_wysiwyg.less），且该文件在本文之后导入。
+// 因此这里用 ::after 承载箭头，避免被覆盖。
+.vditor-reset {
+  h1[data-vditor-heading-foldable="true"],
+  h2[data-vditor-heading-foldable="true"],
+  h3[data-vditor-heading-foldable="true"],
+  h4[data-vditor-heading-foldable="true"],
+  h5[data-vditor-heading-foldable="true"],
+  h6[data-vditor-heading-foldable="true"] {
+    position: relative;
+
+    // 箭头：落在标题行左侧留白处
+    &::after {
+      content: "";
+      position: absolute;
+      left: -0.8em;
+      // 相对标题行盒垂直居中（标题有 margin，需按行高定位）
+      top: 0.42em;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      // 展开态：朝下的三角
+      border-width: 0.34em 0.3em 0 0.3em;
+      border-color: var(--front-color, #586069) transparent transparent transparent;
+      opacity: 0.5;
+      transition: opacity 0.12s ease;
+      cursor: pointer;
+      pointer-events: none;
+    }
+
+    &:hover::after {
+      opacity: 1;
+    }
+
+    // 折叠态：朝右的三角，常驻显示
+    &[data-vditor-heading-folded="true"]::after {
+      border-width: 0.3em 0 0.3em 0.34em;
+      border-color: transparent transparent transparent var(--front-color, #586069);
+      top: 0.46em;
+      opacity: 1;
+    }
+
+  }
+
+  // 被折叠标题下方的隐藏内容
+  [data-vditor-heading-hidden="true"] {
+    display: none !important;
+  }
+}

@@ -292,9 +292,15 @@ class Undo {
             });
         // 剥离列表折叠的标记属性：它们只是编辑器 UI 状态，不属于文档内容。
         // 留在快照里会进入 diff 比对文本，产生虚假差异并干扰光标恢复。
-        cloneElement.querySelectorAll("[data-foldable], [data-vditor-folded]").forEach((item: HTMLElement) => {
+        cloneElement.querySelectorAll(
+            "[data-foldable], [data-vditor-folded], " +
+            "[data-vditor-heading-foldable], [data-vditor-heading-folded], [data-vditor-heading-hidden]",
+        ).forEach((item: HTMLElement) => {
             item.removeAttribute("data-foldable");
             item.removeAttribute("data-vditor-folded");
+            item.removeAttribute("data-vditor-heading-foldable");
+            item.removeAttribute("data-vditor-heading-folded");
+            item.removeAttribute("data-vditor-heading-hidden");
         });
         const text = cloneElement.innerHTML;
         vditor[vditor.currentMode].element.querySelectorAll(".vditor-wbr").forEach((item) => {
